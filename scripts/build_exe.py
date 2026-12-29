@@ -1,7 +1,7 @@
 """Сборка standalone-версии RL Vision через PyInstaller.
 
 Использование:
-    python scripts/build_exe.py                    # onedir + zip, движок ONNX (лёгкий, ~40-60 МБ)
+    python scripts/build_exe.py                    # onedir + zip, движок ONNX (лёгкий: 82 МБ Windows, старт 0.3 с)
     python scripts/build_exe.py --backend torch    # полная сборка с PyTorch (~450 МБ)
     python scripts/build_exe.py --onefile          # единый исполняемый файл
 

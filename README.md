@@ -50,7 +50,7 @@ rlvision.exe info                             :: что за модель, ск�
 ```
 
 > Требования: Windows 10/11 x64, видеокарта не нужна.
-> Сборка на движке **ONNX Runtime** (без PyTorch): архив ≈150 МБ, старт ≈0.3 с,
+> Сборка на движке **ONNX Runtime** (без PyTorch): архив 82 МБ (Windows) / 179 МБ (Linux), старт ≈0.3 с,
 > инференс 2–3 мс/кадр на CPU.
 
 ### Запуск из исходников (любая ОС)
@@ -204,7 +204,7 @@ docs/demo.jpg        пример работы детектора
 
 ```bash
 pip install -r requirements-runtime.txt pyinstaller
-python scripts/build_exe.py                     # ONNX-сборка: ~150 МБ zip, старт 0.3 с
+python scripts/build_exe.py                     # ONNX-сборка: 82 МБ (win) / 179 МБ (linux), старт 0.3 с
 python scripts/build_exe.py --backend torch     # полная сборка с torch: ~450 МБ, старт 5 с
 python scripts/build_exe.py --onefile           # единый исполняемый файл
 ```
