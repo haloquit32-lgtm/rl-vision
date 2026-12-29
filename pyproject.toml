@@ -17,7 +17,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4", "pyinstaller>=6.0"]
+runtime = ["onnxruntime>=1.16"]
+dev = ["pytest>=7.4", "pyinstaller>=6.0", "onnx>=1.15", "ruff>=0.5"]
 
 [project.scripts]
 rlvision = "rlvision.cli:main"
@@ -26,7 +27,7 @@ rlvision = "rlvision.cli:main"
 include = ["rlvision*"]
 
 [tool.setuptools.package-data]
-rlvision = ["weights/*.pt"]
+rlvision = ["weights/*.pt", "weights/*.onnx"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

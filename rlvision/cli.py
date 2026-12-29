@@ -47,7 +47,27 @@ def _print_legend() -> None:
     print("Управление окном: Q/ESC — выход, S — сохранить кадр")
 
 
-def _load_vision(weights: str | None, conf: float, threads: int | None):
+def _load_vision(weights: str | None, conf: float, threads: int | None, backend: str = "auto"):
+    """Загрузить детектор: ONNX Runtime (быстрый, без torch) или PyTorch.
+
+    ``backend``: ``auto`` — ONNX, если рядом с весами есть ``.onnx``, иначе torch;
+    ``onnx`` / ``torch`` — принудительно.
+    """
+    if backend in ("auto", "onnx"):
+        onnx_path: Path | None = None
+        try:
+            from rlvision.onnx_runtime import OnnxVision, default_onnx_path
+        except ImportError:
+            if backend == "onnx":
+                raise
+            OnnxVision = None  # type: ignore[assignment]
+        if OnnxVision is not None:
+            onnx_path = Path(weights).with_suffix(".onnx") if weights else default_onnx_path()
+            if onnx_path.is_file():
+                return OnnxVision(weights=onnx_path, conf_threshold=conf, threads=threads)
+            if backend == "onnx":
+                raise FileNotFoundError(f"ONNX-модель не найдена: {onnx_path}")
+
     from rlvision.infer import Vision
 
     return Vision(weights=weights or None, conf_threshold=conf, threads=threads)
@@ -68,7 +88,7 @@ def cmd_see(args: argparse.Namespace) -> int:
         region = find_window_region(args.window)
         if region is None:
             print(f"[warn] окно «{args.window}» не найдено, захватываю монитор {args.monitor}")
-    vision = _load_vision(args.weights, args.conf, args.threads)
+    vision = _load_vision(args.weights, args.conf, args.threads, getattr(args, "backend", "auto"))
     print(vision.describe())
     _print_legend()
 
@@ -130,7 +150,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
     from rlvision.synth import SynthRenderer
     from rlvision.visualize import draw_detections
 
-    vision = _load_vision(args.weights, args.conf, args.threads)
+    vision = _load_vision(args.weights, args.conf, args.threads, getattr(args, "backend", "auto"))
     renderer = SynthRenderer(IMG_W * 4, IMG_H * 4)
     rng = np.random.default_rng(args.seed)
 
@@ -183,7 +203,7 @@ def cmd_image(args: argparse.Namespace) -> int:
     if image is None:
         print(f"[error] Не удалось прочитать изображение: {args.path}", file=sys.stderr)
         return 1
-    vision = _load_vision(args.weights, args.conf, args.threads)
+    vision = _load_vision(args.weights, args.conf, args.threads, getattr(args, "backend", "auto"))
     t0 = time.perf_counter()
     dets = vision.predict(image)
     dt = (time.perf_counter() - t0) * 1000
@@ -207,7 +227,7 @@ def cmd_video(args: argparse.Namespace) -> int:
     if not cap.isOpened():
         print(f"[error] Не удалось открыть видео: {args.path}", file=sys.stderr)
         return 1
-    vision = _load_vision(args.weights, args.conf, args.threads)
+    vision = _load_vision(args.weights, args.conf, args.threads, getattr(args, "backend", "auto"))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     writer: cv2.VideoWriter | None = None
     display = args.show
@@ -244,7 +264,11 @@ def cmd_video(args: argparse.Namespace) -> int:
 
 def cmd_eval(args: argparse.Namespace) -> int:
     """Оценка mAP@IoU на синтетическом и/или реальном наборе."""
-    import torch
+    try:
+        import torch
+    except ImportError:
+        print("[error] команда eval требует PyTorch: pip install torch", file=sys.stderr)
+        return 1
 
     from rlvision.dataset import RealDataset
     from rlvision.model import CenterNet
@@ -289,6 +313,12 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
 
 def cmd_train(args: argparse.Namespace) -> int:
+    try:
+        import torch  # noqa: F401
+    except ImportError:
+        print("[error] обучение требует PyTorch: pip install torch", file=sys.stderr)
+        return 1
+
     from rlvision.train import main as train_main
 
     return int(train_main(args.extra) or 0)
@@ -316,22 +346,32 @@ def cmd_autolabel(args: argparse.Namespace) -> int:
 
 
 def cmd_info(args: argparse.Namespace) -> int:
-    payload_path = Path(args.weights) if args.weights else WEIGHTS_PATH
     print(f"RL Vision {__version__}")
-    print(f"веса по умолчанию: {payload_path} ({'есть' if payload_path.is_file() else 'ОТСУТСТВУЮТ'})")
-    if payload_path.is_file():
-        vision = _load_vision(args.weights, DEFAULT_CONF_THRESHOLD, args.threads)
-        print(vision.describe())
-        n_params = sum(p.numel() for p in vision.model.parameters())
-        print(f"параметров: {n_params:,} (parameters: {n_params})")
+    vision = _load_vision(args.weights, DEFAULT_CONF_THRESHOLD, args.threads,
+                          getattr(args, "backend", "auto"))
+    print(vision.describe())
+    model = getattr(vision, "model", None)
+    if model is not None:
+        n_params = sum(p.numel() for p in model.parameters())
+        print(f"параметров: {n_params} (parameters: {n_params})")
         import torch
 
         dummy = torch.zeros(1, 3, IMG_H, IMG_W)
         with torch.no_grad():
             t0 = time.perf_counter()
             for _ in range(10):
-                vision.model(dummy)
+                model(dummy)
             print(f"инференс (CPU): {(time.perf_counter() - t0) / 10 * 1000:.1f} мс/кадр")
+    else:
+        n_params = int(getattr(vision, "n_params", 0) or 0)
+        if n_params:
+            print(f"параметров: {n_params} (parameters: {n_params})")
+        frame = np.zeros((IMG_H, IMG_W, 3), dtype=np.uint8)
+        vision.predict(frame)  # прогрев сессии
+        t0 = time.perf_counter()
+        for _ in range(10):
+            vision.predict(frame)
+        print(f"инференс (CPU, ONNX): {(time.perf_counter() - t0) / 10 * 1000:.1f} мс/кадр")
     return 0
 
 
@@ -346,9 +386,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp: argparse.ArgumentParser) -> None:
-        sp.add_argument("--weights", default=None, help="путь к .pt с весами (по умолчанию встроенные)")
+        sp.add_argument("--weights", default=None, help="путь к .pt/.onnx с весами (по умолчанию встроенные)")
         sp.add_argument("--conf", type=float, default=DEFAULT_CONF_THRESHOLD, help="порог уверенности")
-        sp.add_argument("--threads", type=int, default=None, help="число потоков torch")
+        sp.add_argument("--threads", type=int, default=None, help="число потоков CPU")
+        sp.add_argument("--backend", choices=["auto", "onnx", "torch"], default="auto",
+                        help="движок инференса: auto (ONNX, если есть .onnx, иначе torch)")
 
     sp = sub.add_parser("see", help="захват экрана и детекция в реальном времени")
     add_common(sp)
@@ -419,6 +461,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("info", help="сведения о модели и весах")
     sp.add_argument("--weights", default=None)
     sp.add_argument("--threads", type=int, default=None)
+    sp.add_argument("--backend", choices=["auto", "onnx", "torch"], default="auto")
     sp.set_defaults(func=cmd_info)
     return p
 

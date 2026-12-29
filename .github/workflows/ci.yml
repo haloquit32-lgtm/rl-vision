@@ -26,7 +26,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt pytest
+          pip install -r requirements.txt -r requirements-runtime.txt pytest
           # в CI нет libGL — ставим headless-сборку OpenCV
           pip uninstall -y opencv-python
           pip install opencv-python-headless
@@ -34,8 +34,46 @@ jobs:
       - name: Compile check
         run: python -m compileall -q rlvision scripts exe_entry.py tests
 
+      - name: Lint
+        run: |
+          pip install ruff
+          ruff check .
+
       - name: Run tests
         run: python -m pytest -q
 
-      - name: Show weights info
+      - name: Show model info
         run: python -m rlvision.cli info --threads 1
+
+      - name: Check ONNX matches torch
+        run: python scripts/export_onnx.py --out /tmp/check.onnx --check
+
+  exe-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install system libs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1 libglib2.0-0
+
+      - name: Install build dependencies (ONNX, без torch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-runtime.txt pyinstaller
+
+      - name: Build bundle
+        run: python scripts/build_exe.py
+
+      - name: Smoke test bundle
+        run: |
+          ./dist/rlvision/rlvision info
+          ./dist/rlvision/rlvision demo --frames 2 --no-display --seed 1 --out demo.png
+          test -f demo.png

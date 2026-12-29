@@ -1,10 +1,11 @@
 """Сборка standalone-версии RL Vision через PyInstaller.
 
 Использование:
-    python scripts/build_exe.py            # onedir + zip-архив
-    python scripts/build_exe.py --onefile  # единый .exe (медленный старт)
+    python scripts/build_exe.py                    # onedir + zip, движок ONNX (лёгкий, ~40-60 МБ)
+    python scripts/build_exe.py --backend torch    # полная сборка с PyTorch (~450 МБ)
+    python scripts/build_exe.py --onefile          # единый исполняемый файл
 
-На Windows получается dist/rlvision/rlvision.exe (и dist/rlvision-windows.zip).
+На Windows получается dist/rlvision/rlvision.exe и архив dist/rlvision-windows.zip.
 """
 
 from __future__ import annotations
@@ -17,12 +18,22 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WEIGHTS = ROOT / "rlvision" / "weights" / "rlvision.pt"
+WEIGHTS_PT = ROOT / "rlvision" / "weights" / "rlvision.pt"
+WEIGHTS_ONNX = ROOT / "rlvision" / "weights" / "rlvision.onnx"
 
 
-def _require_weights() -> None:
-    if not WEIGHTS.is_file():
-        raise SystemExit(f"Не найден файл весов: {WEIGHTS}\nСначала обучите модель: python -m rlvision.train")
+def _require_weights(backend: str) -> Path:
+    if backend == "onnx":
+        if not WEIGHTS_ONNX.is_file():
+            raise SystemExit(
+                f"Не найден файл ONNX-весов: {WEIGHTS_ONNX}\n"
+                "Создайте его: python scripts/export_onnx.py")
+        return WEIGHTS_ONNX
+    if not WEIGHTS_PT.is_file():
+        raise SystemExit(
+            f"Не найден файл весов: {WEIGHTS_PT}\n"
+            "Сначала обучите модель: python -m rlvision.train")
+    return WEIGHTS_PT
 
 
 def _zip_dir(src: Path, dst: Path) -> None:
@@ -35,8 +46,13 @@ def _zip_dir(src: Path, dst: Path) -> None:
                 zf.write(path, path.relative_to(src.parent))
 
 
-def build(onefile: bool = False, clean: bool = True) -> Path:
-    _require_weights()
+def _archive_name(onefile: bool) -> str:
+    os_part = "windows" if os.name == "nt" else "linux"
+    return f"rlvision-{os_part}{'-onefile' if onefile else ''}.zip"
+
+
+def build(onefile: bool = False, clean: bool = True, backend: str = "onnx") -> Path:
+    weights = _require_weights(backend)
     try:
         import PyInstaller  # noqa: F401
     except ImportError as exc:
@@ -46,51 +62,55 @@ def build(onefile: bool = False, clean: bool = True) -> Path:
         cmd = [
             sys.executable, "-m", "PyInstaller",
             "--noconfirm", "--onefile", "--name", "rlvision",
-            "--add-data", f"{WEIGHTS}{os.pathsep}rlvision/weights",
+            "--add-data", f"{weights}{os.pathsep}rlvision/weights",
             "--collect-submodules", "mss",
             "--exclude-module", "tkinter",
             "--exclude-module", "matplotlib",
             "--exclude-module", "scipy",
             "--exclude-module", "PIL",
+            "--exclude-module", "torch",
+            "--exclude-module", "torchvision",
+            "--exclude-module", "torchaudio",
             str(ROOT / "exe_entry.py"),
         ]
     else:
+        spec = ROOT / ("rlvision_onnx.spec" if backend == "onnx" else "rlvision.spec")
         cmd = [
             sys.executable, "-m", "PyInstaller",
             "--noconfirm", *(["--clean"] if clean else []),
-            str(ROOT / "rlvision.spec"),
+            str(spec),
         ]
     print("$", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=str(ROOT), check=True)
 
     dist = ROOT / "dist"
+    archive = dist / _archive_name(onefile)
     if onefile:
-        suffix = ".exe" if os.name == "nt" else ""
-        exe_path = dist / f"rlvision{suffix}"
-        archive = dist / ("rlvision-windows-onefile.zip" if os.name == "nt" else "rlvision-linux-onefile.zip")
+        exe_path = dist / ("rlvision.exe" if os.name == "nt" else "rlvision")
         if not exe_path.is_file():
             raise SystemExit(f"Ожидался файл {exe_path}, но его нет")
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
             zf.write(exe_path, exe_path.name)
-        print(f"Готово: {exe_path}\nАрхив: {archive}")
-        return archive
-
-    bundle_dir = dist / "rlvision"
-    exe_name = "rlvision.exe" if os.name == "nt" else "rlvision"
-    if not (bundle_dir / exe_name).is_file():
-        raise SystemExit(f"Сборка не создала {bundle_dir / exe_name}")
-    archive = dist / ("rlvision-windows.zip" if os.name == "nt" else "rlvision-linux.zip")
-    _zip_dir(bundle_dir, archive)
-    print(f"Готово: {bundle_dir / exe_name}\nАрхив: {archive}")
+        print(f"Готово: {exe_path}")
+    else:
+        bundle_dir = dist / "rlvision"
+        exe_name = "rlvision.exe" if os.name == "nt" else "rlvision"
+        if not (bundle_dir / exe_name).is_file():
+            raise SystemExit(f"Сборка не создала {bundle_dir / exe_name}")
+        _zip_dir(bundle_dir, archive)
+        print(f"Готово: {bundle_dir / exe_name}")
+    print(f"Архив: {archive}")
     return archive
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Сборка EXE для RL Vision")
     p.add_argument("--onefile", action="store_true", help="собрать единый исполняемый файл")
+    p.add_argument("--backend", choices=["onnx", "torch"], default="onnx",
+                   help="onnx — лёгкая сборка на onnxruntime (по умолчанию), torch — полная")
     p.add_argument("--no-clean", action="store_true")
     args = p.parse_args()
-    archive = build(onefile=args.onefile, clean=not args.no_clean)
+    archive = build(onefile=args.onefile, clean=not args.no_clean, backend=args.backend)
     size_mb = archive.stat().st_size / (1024 * 1024)
     print(f"Размер архива: {size_mb:.1f} МБ")
     return 0
