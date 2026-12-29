@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import subprocess
 import sys
@@ -20,6 +21,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEIGHTS_PT = ROOT / "rlvision" / "weights" / "rlvision.pt"
 WEIGHTS_ONNX = ROOT / "rlvision" / "weights" / "rlvision.onnx"
+
+
+def _ensure_utf8_stdio() -> None:
+    """Windows-консоль по умолчанию cp1251/cp1252 — без этого падает печать кириллицы."""
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        if stream is None:
+            continue
+        with contextlib.suppress(Exception):
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
 
 
 def _require_weights(backend: str) -> Path:
@@ -81,7 +92,8 @@ def build(onefile: bool = False, clean: bool = True, backend: str = "onnx") -> P
             str(spec),
         ]
     print("$", " ".join(cmd), flush=True)
-    subprocess.run(cmd, cwd=str(ROOT), check=True)
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    subprocess.run(cmd, cwd=str(ROOT), check=True, env=env)
 
     dist = ROOT / "dist"
     archive = dist / _archive_name(onefile)
@@ -104,6 +116,7 @@ def build(onefile: bool = False, clean: bool = True, backend: str = "onnx") -> P
 
 
 def main() -> int:
+    _ensure_utf8_stdio()
     p = argparse.ArgumentParser(description="Сборка EXE для RL Vision")
     p.add_argument("--onefile", action="store_true", help="собрать единый исполняемый файл")
     p.add_argument("--backend", choices=["onnx", "torch"], default="onnx",
