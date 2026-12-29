@@ -32,8 +32,8 @@ def test_predict_returns_detections_in_frame_pixels(vision) -> None:
         assert 0.0 <= d.score <= 1.0
         x1, y1, x2, y2 = d.xyxy
         assert x2 > x1 and y2 > y1
-        assert -1 <= x1 and x2 <= scene.image.shape[1] + 1
-        assert -1 <= y1 and y2 <= scene.image.shape[0] + 1
+        assert x1 >= -1 and x2 <= scene.image.shape[1] + 1
+        assert y1 >= -1 and y2 <= scene.image.shape[0] + 1
 
 
 @weights_available
@@ -65,10 +65,10 @@ def test_batch_matches_single(vision) -> None:
     scenes = [generate_scene(seed=s).image for s in (1, 2, 3)]
     batch = vision.predict_batch(scenes)
     assert len(batch) == 3
-    for frame, dets_b in zip(scenes, batch):
+    for frame, dets_b in zip(scenes, batch, strict=True):
         dets_s = vision.predict(frame)
         assert len(dets_b) == len(dets_s)
-        for a, b in zip(dets_b, dets_s):
+        for a, b in zip(dets_b, dets_s, strict=True):
             assert a.cls == b.cls
             assert a.score == pytest.approx(b.score, abs=1e-4)
             assert a.cx == pytest.approx(b.cx, abs=1e-2)

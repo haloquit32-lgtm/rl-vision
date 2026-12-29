@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import torch
 
-from rlvision.config import GRID_H, GRID_W, IMG_H, IMG_W, NUM_CLASSES, OUT_CHANNELS
+from rlvision.config import GRID_H, GRID_W, IMG_H, IMG_W, OUT_CHANNELS
 from rlvision.dataset import make_targets
 from rlvision.losses import detector_loss, focal_loss
 from rlvision.model import CenterNet, model_size_bytes

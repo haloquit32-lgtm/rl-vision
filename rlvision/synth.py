@@ -13,8 +13,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 import cv2
 import numpy as np
@@ -40,10 +40,10 @@ class Box:
     def xyxy(self) -> tuple[float, float, float, float]:
         return (self.cx - self.w / 2, self.cy - self.h / 2, self.cx + self.w / 2, self.cy + self.h / 2)
 
-    def scaled(self, sx: float, sy: float) -> "Box":
+    def scaled(self, sx: float, sy: float) -> Box:
         return Box(self.cls, self.cx * sx, self.cy * sy, self.w * sx, self.h * sy)
 
-    def clipped(self, width: int, height: int) -> "Box | None":
+    def clipped(self, width: int, height: int) -> Box | None:
         """Обрезает объект по границам кадра; None, если видимая часть слишком мала."""
         x1, y1, x2, y2 = self.xyxy
         x1, y1 = max(0.0, x1), max(0.0, y1)

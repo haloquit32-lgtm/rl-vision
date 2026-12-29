@@ -6,11 +6,14 @@
 """
 
 from pathlib import Path
+import sys
 
 from PyInstaller.utils.hooks import collect_submodules
 
 ROOT = Path(SPECPATH).resolve()  # noqa: F821 - задаётся PyInstaller
 ICON = ROOT / "assets" / "icon.ico"
+# На Linux PyInstaller пытается конвертировать .ico через Pillow — не даём ему это делать.
+ICON_ARG = str(ICON) if (ICON.is_file() and sys.platform == "win32") else None
 
 hiddenimports = collect_submodules("mss")
 
@@ -46,7 +49,7 @@ exe = EXE(  # noqa: F821
     console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
-    icon=str(ICON) if ICON.is_file() else None,
+    icon=ICON_ARG,
 )
 
 coll = COLLECT(  # noqa: F821

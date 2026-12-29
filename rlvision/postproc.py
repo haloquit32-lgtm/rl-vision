@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 import numpy as np
 
@@ -34,7 +34,7 @@ class Detection:
     def xyxy(self) -> tuple[float, float, float, float]:
         return (self.cx - self.w / 2.0, self.cy - self.h / 2.0, self.cx + self.w / 2.0, self.cy + self.h / 2.0)
 
-    def scaled(self, sx: float, sy: float) -> "Detection":
+    def scaled(self, sx: float, sy: float) -> Detection:
         return Detection(self.cls, self.score, self.cx * sx, self.cy * sy, self.w * sx, self.h * sy)
 
 

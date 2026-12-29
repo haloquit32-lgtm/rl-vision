@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 import zipfile
@@ -40,8 +39,8 @@ def build(onefile: bool = False, clean: bool = True) -> Path:
     _require_weights()
     try:
         import PyInstaller  # noqa: F401
-    except ImportError:
-        raise SystemExit("PyInstaller не установлен: pip install pyinstaller")
+    except ImportError as exc:
+        raise SystemExit("PyInstaller не установлен: pip install pyinstaller") from exc
 
     if onefile:
         cmd = [

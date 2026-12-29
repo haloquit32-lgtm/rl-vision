@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from typing import Any
 
@@ -36,10 +37,8 @@ def find_window_region(title_substr: str = "Rocket League") -> dict[str, int] | 
         from ctypes import wintypes
 
         user32 = ctypes.windll.user32
-        try:  # корректные координаты при масштабировании экрана (DPI)
+        with contextlib.suppress(Exception):  # корректные координаты при масштабировании экрана (DPI)
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
-        except Exception:
-            pass
 
         found: list[int] = []
 
@@ -113,13 +112,11 @@ class ScreenCapture:
 
     def close(self) -> None:
         if self._sct is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self._sct.close()
-            except Exception:
-                pass
             self._sct = None
 
-    def __enter__(self) -> "ScreenCapture":
+    def __enter__(self) -> ScreenCapture:
         self._ensure()
         return self
 

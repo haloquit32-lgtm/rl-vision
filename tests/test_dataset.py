@@ -27,7 +27,7 @@ def test_preprocess_and_denormalize_roundtrip() -> None:
     x = preprocess_bgr(img)
     assert x.shape == (3, IMG_H, IMG_W)
     assert x.dtype == np.float32
-    assert -1.0 <= float(x.min()) and float(x.max()) <= 1.0
+    assert float(x.min()) >= -1.0 and float(x.max()) <= 1.0
     back = denormalize_to_bgr(x)
     assert np.abs(back.astype(int) - img.astype(int)).max() <= 1
 

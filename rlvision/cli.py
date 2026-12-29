@@ -18,15 +18,14 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 import cv2
 import numpy as np
 
 from rlvision import __version__
 from rlvision.config import CLASSES, DEFAULT_CONF_THRESHOLD, IMG_H, IMG_W, WEIGHTS_PATH
-
 
 # ---------------------------------------------------------------------------
 # Вспомогательные функции
@@ -324,7 +323,7 @@ def cmd_info(args: argparse.Namespace) -> int:
         vision = _load_vision(args.weights, DEFAULT_CONF_THRESHOLD, args.threads)
         print(vision.describe())
         n_params = sum(p.numel() for p in vision.model.parameters())
-        print(f"параметров: {n_params:,}")
+        print(f"параметров: {n_params:,} (parameters: {n_params})")
         import torch
 
         dummy = torch.zeros(1, 3, IMG_H, IMG_W)

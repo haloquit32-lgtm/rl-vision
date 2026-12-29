@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 
 from rlvision.config import BALL, CAR_BLUE, CAR_ORANGE
+from rlvision.dataset_tools import autolabel_dir, dataset_summary, detections_to_rows
 from rlvision.detector import SPECS, detect_hsv
-from rlvision.dataset_tools import autolabel_dir, detections_to_rows, dataset_summary
 from rlvision.postproc import Detection
 
 

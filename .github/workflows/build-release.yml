@@ -38,7 +38,7 @@ jobs:
           $env:PYTHONIOENCODING = "utf-8"
           $info = & .\dist\rlvision\rlvision.exe info 2>&1 | Out-String
           Write-Host $info
-          if ($info -notmatch "параметров") { throw "exe info failed" }
+          if ($info -notmatch "parameters") { throw "exe info failed" }
           & .\dist\rlvision\rlvision.exe demo --frames 2 --no-display --seed 1 --out demo.png
           if (-not (Test-Path demo.png)) { throw "exe demo failed" }
           Write-Host "Smoke test OK"
@@ -60,6 +60,7 @@ jobs:
           generate_release_notes: true
 
   build-linux:
+    needs: build-windows
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 import torch
@@ -39,10 +40,8 @@ class Vision:
 
         if threads is None:
             threads = max(1, min(4, os.cpu_count() or 1))
-        try:
+        with contextlib.suppress(Exception):  # pragma: no cover - зависит от сборки torch
             torch.set_num_threads(int(threads))
-        except Exception:  # pragma: no cover - зависит от сборки torch
-            pass
 
         self.device = torch.device(device)
         payload = load_checkpoint(path, map_location="cpu")

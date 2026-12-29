@@ -48,7 +48,7 @@ def test_loss_decreases_on_tiny_overfit() -> None:
     torch.set_num_threads(1)
     model = CenterNet()
     dataset = SynthDataset(length=4, seed=5)
-    images, hm, wh, off = zip(*(dataset[i] for i in range(4)))
+    images, hm, wh, off = zip(*(dataset[i] for i in range(4)), strict=True)
     import numpy as np
 
     xb = torch.from_numpy(np.stack(images))
