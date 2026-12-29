@@ -180,6 +180,8 @@ class SynthRenderer:
         mid_color = np.array([rng.uniform(26, 52), rng.uniform(30, 62), rng.uniform(40, 88)], dtype=np.float32)
         ramp = np.linspace(0.0, 1.0, horizon, dtype=np.float32)[:, None, None]
         img[:horizon] = np.clip(top_color * (1.0 - ramp) + mid_color * ramp, 0, 255).astype(np.uint8)
+        # Ниже горизонта вне поля — тёмный фон стадиона (важно заполнить, а не оставлять np.empty).
+        img[horizon:] = np.clip(mid_color * 0.55, 0, 255).astype(np.uint8)
 
         # Случайные огни трибун.
         for _ in range(int(rng.integers(0, 26))):

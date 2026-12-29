@@ -32,6 +32,7 @@ class ColorSpec:
     min_extent: float  # площадь контура / площадь bbox
     aspect_lo: float
     aspect_hi: float
+    ignore_hue: bool = False  # для почти белых объектов (мяч) оттенок не информативен
 
 
 # Пороговые значения подобраны под типичную палитру Rocket League (стрим 720p-1080p).
@@ -39,7 +40,7 @@ SPECS: dict[int, ColorSpec] = {
     # Мяч: светлый серо-голубой, высокая яркость, умеренная насыщенность.
     BALL: ColorSpec(h_lo=85, h_hi=135, s_lo=0, s_hi=95, v_lo=160, v_hi=255,
                     min_area_frac=0.00012, max_area_frac=0.02, min_extent=0.45,
-                    aspect_lo=0.65, aspect_hi=1.55),
+                    aspect_lo=0.65, aspect_hi=1.55, ignore_hue=True),
     # Синяя машина.
     CAR_BLUE: ColorSpec(h_lo=95, h_hi=135, s_lo=105, s_hi=255, v_lo=55, v_hi=255,
                         min_area_frac=0.0006, max_area_frac=0.08, min_extent=0.25,
@@ -54,9 +55,16 @@ MAX_PER_CLASS: int = 4
 
 
 def _mask_for_spec(hsv: np.ndarray, spec: ColorSpec) -> np.ndarray:
-    lo = np.array([spec.h_lo, spec.s_lo, spec.v_lo], dtype=np.uint8)
-    hi = np.array([spec.h_hi, spec.s_hi, spec.v_hi], dtype=np.uint8)
-    mask = cv2.inRange(hsv, lo, hi)
+    """Построить бинарную маску для цветового диапазона с морфологической чисткой."""
+    if spec.ignore_hue:
+        # Почти белые объекты: смотрим только на насыщенность и яркость.
+        cond = ((hsv[..., 1] >= spec.s_lo) & (hsv[..., 1] <= spec.s_hi)
+                & (hsv[..., 2] >= spec.v_lo) & (hsv[..., 2] <= spec.v_hi))
+        mask = cond.astype(np.uint8) * 255
+    else:
+        lo = np.array([spec.h_lo, spec.s_lo, spec.v_lo], dtype=np.uint8)
+        hi = np.array([spec.h_hi, spec.s_hi, spec.v_hi], dtype=np.uint8)
+        mask = cv2.inRange(hsv, lo, hi)
     kernel = np.ones((3, 3), np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)

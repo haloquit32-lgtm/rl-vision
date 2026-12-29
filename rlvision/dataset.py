@@ -143,6 +143,8 @@ class SynthDataset:
         return (self.seed * 1_000_003 + self.epoch * 100_003 + int(idx)) % (2 ** 63 - 1)
 
     def __getitem__(self, idx: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        if idx < 0:
+            idx += self.length
         rng = np.random.default_rng(self._frame_seed(idx))
         scene = SynthRenderer(IMG_W, IMG_H).render(rng)
         image = preprocess_bgr(scene.image)
