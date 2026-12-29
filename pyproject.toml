@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rlvision"
+version = "0.1.0"
+description = "RL Vision — нейросеть, которая видит поле Rocket League (мяч, машины, ворота)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    "mss>=9.0",
+    "torch>=2.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "pyinstaller>=6.0"]
+
+[project.scripts]
+rlvision = "rlvision.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["rlvision*"]
+
+[tool.setuptools.package-data]
+rlvision = ["weights/*.pt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
